@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Card Prices &amp; Database: YGO — pull foil cards, check prices</title>
+<meta name="description" content="Pull YGO cards in 11 foil rarities, learn what every card does and compare market prices from five shops. A free Android app.">
+<meta property="og:title" content="Card Prices &amp; Database: YGO">
+<meta property="og:description" content="Pull cards in 11 foil rarities, learn what every card does and compare market prices.">
+<meta name="theme-color" content="#07060f">
+<link rel="icon" type="image/png" sizes="32x32" href="icon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta property="og:image" content="https://houssam-rajad.github.io/cardprices/icon-512.png">
+<link rel="canonical" href="https://houssam-rajad.github.io/cardprices/">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,700;1,9..144,500;1,9..144,700&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#07060f; --ink:#ecebf5; --mute:#9a98b3; --line:#211f33; --panel:#100e1c;
+  --gold:#ffd36b; --rose:#ff6fae; --sky:#62c8ff; --mint:#5ff2c4;
+  --display:"Fraunces",Georgia,serif; --body:"DM Sans",system-ui,-apple-system,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 var(--body);overflow-x:hidden;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+img,svg{display:block}
+
+/* ---------- atmosphere ---------- */
+.sky{position:fixed;inset:0;z-index:-2;pointer-events:none;
+  background:
+   radial-gradient(60vw 50vh at 80% -10%, #3b1b6b55, transparent 70%),
+   radial-gradient(50vw 50vh at -10% 30%, #0f4d6b44, transparent 70%),
+   radial-gradient(60vw 60vh at 50% 120%, #6b1b4a40, transparent 70%);}
+.dust{position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.55;
+  background-image:radial-gradient(1px 1px at 20% 30%,#fff8,transparent),radial-gradient(1px 1px at 70% 80%,#fff6,transparent),
+  radial-gradient(1.5px 1.5px at 40% 60%,#ffd36b88,transparent),radial-gradient(1px 1px at 85% 20%,#fff7,transparent),
+  radial-gradient(1px 1px at 10% 85%,#62c8ff88,transparent),radial-gradient(1px 1px at 55% 15%,#fff5,transparent);
+  background-size:420px 420px;animation:drift 90s linear infinite}
+@keyframes drift{to{background-position:420px -840px}}
+
+/* ---------- layout ---------- */
+.wrap{max-width:1160px;margin:0 auto;padding:0 24px}
+nav.top{display:flex;align-items:center;justify-content:space-between;padding:22px 0}
+.brand{display:flex;gap:12px;align-items:center;text-decoration:none;font-weight:700;letter-spacing:.01em}
+.mark{width:30px;height:30px;transform:rotate(45deg);border-radius:7px;
+  background:conic-gradient(from 0deg,var(--gold),var(--rose),var(--sky),var(--mint),var(--gold));
+  box-shadow:0 0 24px #ffd36b55;position:relative}
+.mark::after{content:"";position:absolute;inset:7px;border-radius:3px;background:var(--bg)}
+.logo{width:36px;height:36px;border-radius:9px;box-shadow:0 0 0 1px #ffffff22,0 6px 20px -6px #ff6fae88}
+.btn{display:inline-flex;align-items:center;gap:10px;border-radius:999px;padding:13px 22px;font:600 15px var(--body);
+  text-decoration:none;border:1px solid transparent;cursor:pointer;transition:transform .2s,box-shadow .2s,background .2s}
+.btn:hover{transform:translateY(-2px)}
+.btn.primary{background:linear-gradient(120deg,var(--gold),#ffb36b);color:#1a1206;box-shadow:0 10px 30px -10px #ffd36b99}
+.btn.ghost{border-color:#3a3756;color:var(--ink);background:#ffffff08}
+.btn.ghost:hover{background:#ffffff12}
+.btn.small{padding:9px 16px;font-size:14px}
+.play-ico{width:18px;height:18px}
+
+/* ---------- hero ---------- */
+.hero{display:grid;grid-template-columns:1.05fr .95fr;gap:40px;align-items:center;min-height:calc(100vh - 80px);padding:20px 0 60px}
+.eyebrow{display:inline-flex;gap:10px;align-items:center;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
+.eyebrow i{width:36px;height:1px;background:linear-gradient(90deg,transparent,var(--gold))}
+h1{font:700 clamp(44px,6.4vw,86px)/.98 var(--display);letter-spacing:-.025em;margin:18px 0 22px}
+h1 em{font-style:italic;font-weight:500;background:linear-gradient(100deg,var(--gold),var(--rose) 45%,var(--sky));
+  -webkit-background-clip:text;background-clip:text;color:transparent}
+.lede{font-size:19px;color:#c9c7dc;max-width:520px;margin:0 0 30px}
+.cta{display:flex;flex-wrap:wrap;gap:12px}
+.fine{margin-top:22px;font-size:13px;color:var(--mute)}
+
+/* ---------- the card ---------- */
+.stage{display:flex;flex-direction:column;align-items:center;gap:22px;perspective:1100px}
+.card{--rx:0deg;--ry:0deg;--mx:50%;--my:50%;
+  width:min(330px,74vw);aspect-ratio:59/86;position:relative;transform-style:preserve-3d;
+  transform:rotateX(var(--rx)) rotateY(var(--ry));transition:transform .5s cubic-bezier(.2,.8,.2,1);cursor:pointer;touch-action:pan-y}
+.card.live{transition:transform .08s linear}
+.card.flip{transform:rotateY(180deg) scale(.94);transition:transform .45s cubic-bezier(.5,0,.5,1)}
+.face,.back{position:absolute;inset:0;border-radius:18px;backface-visibility:hidden;-webkit-backface-visibility:hidden;overflow:hidden}
+.face{background:linear-gradient(160deg,#1b1830,#0d0b18);border:1px solid #ffffff1c;padding:14px;display:flex;flex-direction:column;gap:11px;
+  box-shadow:0 30px 70px -20px #000c, 0 0 0 1px #00000080 inset}
+.back{transform:rotateY(180deg);border:1px solid #ffffff22;
+  background:
+   radial-gradient(circle at 50% 50%, transparent 30%, #0006 31%, transparent 32%),
+   repeating-conic-gradient(from 0deg at 50% 50%, #2a1450 0 10deg, #1a0d33 10deg 20deg);}
+.back::after{content:"";position:absolute;inset:36%;transform:rotate(45deg);border-radius:14px;
+  background:conic-gradient(var(--gold),var(--rose),var(--sky),var(--mint),var(--gold));box-shadow:0 0 50px #ffd36b66}
+.c-name{position:relative;font:700 20px/1.1 var(--display);padding:4px 4px 0;letter-spacing:.01em;color:#f1eefb;z-index:2}
+.c-tag{font:600 10px var(--body);letter-spacing:.16em;color:var(--mute);text-transform:uppercase;padding:0 4px;z-index:2;position:relative}
+.c-art{position:relative;flex:1;border-radius:10px;overflow:hidden;background:#000;border:1px solid #ffffff14}
+.c-art svg{width:100%;height:100%}
+.c-text{display:flex;flex-direction:column;gap:6px;padding:2px 4px 4px;position:relative;z-index:2}
+.c-text b{height:6px;border-radius:3px;background:#ffffff1a}
+.c-text b:nth-child(2){width:86%}.c-text b:nth-child(3){width:64%}
+.art-foil,.card-foil,.glare,.stars{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .4s}
+.card-foil,.glare,.stars{border-radius:18px;z-index:3}
+.glare{opacity:1;background:radial-gradient(circle at var(--mx) var(--my),#ffffff38,transparent 45%);mix-blend-mode:overlay}
+
+/* rarity finishes ------------------------------------------------ */
+.card[data-r="rare"] .c-name,.card[data-r="grandmaster"] .c-name,.card[data-r="quarter"] .c-name{
+  background:linear-gradient(100deg,#9aa0ad 10%,#fff 30%,#b9c0cc 45%,#fff 60%,#8d93a1 80%);background-size:220% 100%;
+  background-position:var(--mx) 0;-webkit-background-clip:text;background-clip:text;color:transparent}
+.card[data-r="grandmaster"] .c-name{background-image:linear-gradient(100deg,#55596a 10%,#c9d3ea 30%,#6d7287 45%,#e6ecff 60%,#4d5163 80%)}
+.card[data-r="ultra"] .c-name,.card[data-r="gold"] .c-name{
+  background:linear-gradient(100deg,#a8741a,#ffe7a3 35%,#d19a2f 55%,#fff1c4 70%,#9c6a12);background-size:220% 100%;
+  background-position:var(--mx) 0;-webkit-background-clip:text;background-clip:text;color:transparent}
+.card[data-r="quarter"] .c-name{background-image:linear-gradient(100deg,#ff6fae,#ffd36b,#5ff2c4,#62c8ff,#b38cff,#ff6fae)}
+
+.card[data-r="super"] .art-foil{opacity:.75;mix-blend-mode:color-dodge;
+  background:repeating-linear-gradient(115deg,#ff4d8d 0%,#ffd84d 7%,#4dffb8 14%,#4dc3ff 21%,#b84dff 28%,#ff4d8d 35%);
+  background-size:300% 300%;background-position:var(--mx) var(--my)}
+.card[data-r="ultra"] .art-foil{opacity:.75;mix-blend-mode:color-dodge;
+  background:repeating-linear-gradient(115deg,#ff9a3c 0%,#ffe08a 8%,#ff6f6f 16%,#ffc94d 24%,#ff9a3c 32%);
+  background-size:300% 300%;background-position:var(--mx) var(--my)}
+
+.card[data-r="secret"] .art-foil{opacity:.8;mix-blend-mode:color-dodge;
+  background:
+   repeating-linear-gradient(45deg,#0000 0 3px,#ffffff30 3px 4px),
+   repeating-linear-gradient(-45deg,#0000 0 3px,#ffffff30 3px 4px),
+   linear-gradient(115deg,#ff4d8d,#ffd84d,#4dffb8,#4dc3ff,#b84dff,#ff4d8d);
+  background-size:auto,auto,300% 300%;background-position:0 0,0 0,var(--mx) var(--my)}
+
+.card[data-r="gold"] .face{border:2px solid #e0b04c;background:linear-gradient(160deg,#4a3410,#1c1406)}
+.card[data-r="gold"] .card-foil{opacity:.55;mix-blend-mode:color-dodge;
+  background:linear-gradient(125deg,#5c3d06,#ffd36b 40%,#8a5a0c 55%,#fff0b8 65%,#5c3d06);background-size:250% 250%;background-position:var(--mx) var(--my)}
+
+.card[data-r="platinum"] .face{border:2px solid #cfd6e3;background:linear-gradient(160deg,#3a3f4b,#15171d)}
+.card[data-r="platinum"] .card-foil{opacity:.6;mix-blend-mode:overlay;
+  background:repeating-linear-gradient(0deg,#ffffff14 0 1px,#0000 1px 3px),
+  linear-gradient(125deg,#6c7686,#f3f7ff 42%,#9aa4b4 55%,#ffffff 66%,#6c7686);background-size:auto,250% 250%;background-position:0 0,var(--mx) var(--my)}
+
+.card[data-r="starlight"] .card-foil{opacity:.6;mix-blend-mode:color-dodge;
+  background:linear-gradient(125deg,#ff4d8d,#ffd84d 20%,#4dffb8 40%,#4dc3ff 60%,#b84dff 80%,#ff4d8d);background-size:300% 300%;background-position:var(--mx) var(--my)}
+.card[data-r="starlight"] .stars{opacity:1;
+  background-image:radial-gradient(2px 2px at 12% 18%,#fff,transparent),radial-gradient(1.5px 1.5px at 78% 12%,#fff,transparent),
+  radial-gradient(2px 2px at 34% 70%,#fff,transparent),radial-gradient(1.5px 1.5px at 88% 58%,#fff,transparent),
+  radial-gradient(2.5px 2.5px at 60% 35%,#fff,transparent),radial-gradient(1.5px 1.5px at 22% 90%,#fff,transparent),
+  radial-gradient(2px 2px at 70% 86%,#fff,transparent),radial-gradient(1.5px 1.5px at 48% 8%,#fff,transparent);
+  animation:twinkle 2.4s ease-in-out infinite alternate}
+@keyframes twinkle{0%{opacity:.25}100%{opacity:1}}
+
+.card[data-r="ghost"] .c-art svg{filter:grayscale(1) brightness(1.7) contrast(.55)}
+.card[data-r="ghost"] .art-foil{opacity:.7;mix-blend-mode:color;
+  background:linear-gradient(115deg,#3c8cff,#b05cff 50%,#ff4a5c);background-size:300% 300%;background-position:var(--mx) var(--my)}
+.card[data-r="ghost"] .face{background:linear-gradient(160deg,#2c3042,#141623)}
+
+.card[data-r="quarter"] .card-foil{opacity:.75;mix-blend-mode:color-dodge;
+  background:
+   radial-gradient(circle,#fff9 0 .9px,#0000 1.4px),
+   radial-gradient(circle,#fff6 0 .8px,#0000 1.2px),
+   linear-gradient(125deg,#ff4d8d,#ffd84d,#4dffb8,#4dc3ff,#b84dff,#ff4d8d);
+  background-size:7px 7px,9px 9px,300% 300%;background-position:0 0,3px 4px,var(--mx) var(--my)}
+
+.card[data-r="grandmaster"] .face{border:6px solid #0b0b0f;
+  box-shadow:0 0 0 1px #6b6b78 inset,0 0 0 2px #0b0b0f inset,0 0 0 3px #3b3b46 inset,0 30px 70px -20px #000c;
+  background:linear-gradient(150deg,#f4efe8,#d9d3e6 40%,#efe7f2 60%,#cfd8e6)}
+.card[data-r="grandmaster"] .c-tag{color:#4b4760}
+.card[data-r="grandmaster"] .c-text b{background:#00000022}
+.card[data-r="grandmaster"] .card-foil{opacity:.5;mix-blend-mode:soft-light;
+  background:linear-gradient(125deg,#fff0 20%,#ffd6f2 35%,#c8f3ff 50%,#fff2c4 65%,#fff0 80%);background-size:250% 250%;background-position:var(--mx) var(--my)}
+
+/* burst on big pulls */
+.burst{position:absolute;inset:-30%;pointer-events:none;border-radius:50%;opacity:0;
+  background:radial-gradient(circle,var(--burst,#ffd36b) 0,transparent 60%);filter:blur(10px);transform:translateZ(-1px)}
+.burst.go{animation:burst 1.1s ease-out}
+@keyframes burst{0%{opacity:.9;transform:scale(.4)}100%{opacity:0;transform:scale(1.25)}}
+
+.chip{display:inline-flex;align-items:center;gap:10px;font:700 12px var(--body);letter-spacing:.18em;padding:8px 14px;border-radius:999px;
+  border:1px solid #ffffff22;background:#ffffff0a;text-transform:uppercase;min-height:34px}
+.chip .dot{width:9px;height:9px;border-radius:50%;background:var(--c,#888);box-shadow:0 0 10px var(--c,#888)}
+.chip .new{color:#1a1206;background:var(--gold);border-radius:999px;padding:2px 8px;letter-spacing:.08em;display:none}
+.chip.is-new .new{display:inline}
+.found{font-size:13px;color:var(--mute);text-align:center}
+
+/* ---------- sections ---------- */
+section{padding:110px 0}
+.kicker{font-size:13px;letter-spacing:.16em;text-transform:uppercase;color:var(--gold)}
+h2{font:700 clamp(34px,4.4vw,58px)/1.04 var(--display);letter-spacing:-.02em;margin:12px 0 18px}
+h2 em{font-style:italic;font-weight:500;color:var(--gold)}
+.sub{color:#c9c7dc;max-width:620px;font-size:18px}
+
+/* rarity ladder */
+.ladder{display:grid;grid-template-columns:1fr 340px;gap:50px;margin-top:50px;align-items:start}
+.rungs{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.rung button{all:unset;box-sizing:border-box;width:100%;height:100%;cursor:pointer;display:flex;gap:14px;align-items:flex-start;padding:14px 16px;border-radius:14px;
+  border:1px solid var(--line);background:var(--panel);transition:border-color .2s,background .2s,transform .2s}
+.rung button:hover{transform:translateX(3px);border-color:#3a3756}
+.rung button[aria-pressed="true"]{border-color:var(--c);background:linear-gradient(90deg,color-mix(in srgb,var(--c) 14%,transparent),var(--panel))}
+.rung button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.rung .n{font:700 12px var(--body);color:var(--mute);min-width:22px;padding-top:3px}
+.rung strong{display:block;font:700 18px/1.2 var(--display)}
+.rung span.d{display:block;font-size:14px;color:var(--mute);line-height:1.45;margin-top:3px}
+.specimen{position:sticky;top:30px;display:flex;flex-direction:column;align-items:center;gap:16px;perspective:1100px}
+.specimen .card{width:290px;cursor:default}
+.hint{font-size:13px;color:var(--mute);text-align:center;max-width:290px}
+
+/* features bento */
+.bento{display:grid;grid-template-columns:repeat(6,1fr);gap:16px;margin-top:50px}
+.tile{position:relative;overflow:hidden;border:1px solid var(--line);background:var(--panel);border-radius:22px;padding:28px}
+.tile h3{font:700 26px/1.15 var(--display);margin:0 0 10px;letter-spacing:-.01em}
+.tile p{margin:0;color:var(--mute);font-size:16px}
+.t-prices{grid-column:span 4}.t-xp{grid-column:span 2}.t-lucky{grid-column:span 2}.t-profile{grid-column:span 2}.t-lang{grid-column:span 2}
+.t-learn{grid-column:span 3}.t-backup{grid-column:span 3}
+.shops{display:flex;flex-direction:column;gap:10px;margin-top:24px}
+.shop{display:grid;grid-template-columns:120px 1fr;gap:14px;align-items:center;font-size:14px;color:#c9c7dc}
+.bar{height:12px;border-radius:6px;background:#ffffff0d;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,#3a3756,#6c66a3);width:0;transition:width 1.2s cubic-bezier(.2,.8,.2,1)}
+.shop.best .bar i{background:linear-gradient(90deg,var(--mint),#a8ffe4)}
+.shop.best span::after{content:"best";margin-left:8px;font:700 10px var(--body);letter-spacing:.12em;text-transform:uppercase;color:#062a1e;background:var(--mint);padding:2px 7px;border-radius:99px}
+.note{font-size:12px!important;color:#6f6c88!important;margin-top:14px!important}
+.xpbar{margin-top:26px;height:14px;border-radius:7px;background:#ffffff0d;overflow:hidden;position:relative}
+.xpbar i{position:absolute;inset:0;width:0;background:linear-gradient(90deg,var(--sky),var(--mint));border-radius:7px;transition:width 2s cubic-bezier(.2,.8,.2,1)}
+.xplabel{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin-top:8px;letter-spacing:.06em}
+.clover{font:700 64px/1 var(--display);color:var(--gold);text-shadow:0 0 30px #ffd36b88;margin-top:20px}
+.clover small{font:600 14px var(--body);color:var(--mute);margin-left:8px;text-shadow:none}
+.ring{margin-top:20px;width:120px;height:120px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--gold) 0%,#ffffff10 0)}
+.ring b{width:94px;height:94px;border-radius:50%;background:var(--panel);display:grid;place-items:center;font:700 24px var(--display)}
+.langs{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
+.langs span{border:1px solid #3a3756;border-radius:99px;padding:6px 12px;font-size:14px}
+.deco{position:absolute;right:-40px;bottom:-40px;width:180px;height:180px;border-radius:50%;filter:blur(40px);opacity:.35;pointer-events:none}
+
+/* steps */
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:50px;counter-reset:s}
+.step{border-top:1px solid #3a3756;padding-top:22px}
+.step::before{counter-increment:s;content:"0" counter(s);font:500 italic 46px/1 var(--display);color:var(--gold);display:block;margin-bottom:12px}
+.step h3{font:700 22px var(--display);margin:0 0 6px}
+.step p{margin:0;color:var(--mute)}
+
+/* final */
+.final{text-align:center;border:1px solid var(--line);border-radius:32px;padding:80px 24px;position:relative;overflow:hidden;
+  background:radial-gradient(70% 90% at 50% 0%,#3b1b6b55,transparent),var(--panel)}
+.final-icon{width:96px;height:96px;border-radius:24px;margin:0 auto 22px;box-shadow:0 0 0 1px #ffffff22,0 20px 60px -10px #ff6fae77}
+.final h2{max-width:760px;margin:12px auto 18px}
+.final .sub{margin:0 auto 32px}
+.final .cta{justify-content:center}
+footer{padding:50px 0 60px;color:#77758f;font-size:14px}
+footer .row{display:flex;flex-wrap:wrap;gap:22px;justify-content:space-between;align-items:center;border-top:1px solid var(--line);padding-top:26px}
+footer nav{display:flex;flex-wrap:wrap;gap:18px}
+footer a{color:#b5b3cc;text-decoration:none}
+footer a:hover{color:var(--ink)}
+.legal{margin-top:18px;font-size:13px;max-width:780px}
+
+/* reveal on scroll */
+.rv{opacity:0;transform:translateY(24px);transition:opacity .8s,transform .8s cubic-bezier(.2,.8,.2,1)}
+.rv.in{opacity:1;transform:none}
+
+@media (max-width:900px){
+  .hero{grid-template-columns:1fr;min-height:0;padding-top:10px}
+  .hero .card{width:min(260px,68vw)}
+  .brand span.long{display:none}
+  .ladder{grid-template-columns:1fr}
+  .specimen{position:relative;top:0;order:-1}
+  .rungs{grid-template-columns:1fr}
+  .bento{grid-template-columns:1fr}
+  .bento .tile{grid-column:auto}
+  .steps{grid-template-columns:1fr}
+  section{padding:80px 0}
+  .shop{grid-template-columns:100px 1fr}
+}
+@media (prefers-reduced-motion:reduce){
+  *{animation:none!important;transition:none!important}
+  .rv{opacity:1;transform:none}
+}
+</style>
+</head>
+<body>
+<div class="sky"></div><div class="dust"></div>
+
+<div class="wrap">
+  <nav class="top">
+    <a class="brand" href="#"><img class="logo" src="icon-192.png" alt="" width="36" height="36">Card Prices<span class="long">&nbsp;&amp; Database</span>: YGO</a>
+    <a class="btn ghost small" href="https://play.google.com/store/apps/details?id=com.crimsonnova.cardprices">Get the app</a>
+  </nav>
+
+  <header class="hero">
+    <div>
+      <div class="eyebrow"><i></i>For YGO collectors</div>
+      <h1>Every pull could be <em>the one.</em></h1>
+      <p class="lede">Open packs, pull YGO cards in eleven foil finishes, read what every card does, and compare its price across five shops. All in one app.</p>
+      <div class="cta">
+        <a class="btn primary" href="https://play.google.com/store/apps/details?id=com.crimsonnova.cardprices">
+          <svg class="play-ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M5 3.5v17a1 1 0 0 0 1.5.86l14-8.5a1 1 0 0 0 0-1.72l-14-8.5A1 1 0 0 0 5 3.5Z"/></svg>
+          Get it on Google Play</a>
+        <button class="btn ghost" id="heroPull" type="button">Try a pull</button>
+      </div>
+      <p class="fine">Free with ads · English, Français, Deutsch, Italiano, Português</p>
+    </div>
+
+    <div class="stage">
+      <div class="card" id="heroCard" data-r="common" role="button" tabindex="0" aria-label="Pull a card"></div>
+      <span class="chip" id="heroChip"><span class="dot"></span><span class="lbl">Common</span><span class="new">New!</span></span>
+      <div class="found" id="found">Tap the card to pull. Rarities found here: 1 / 11</div>
+    </div>
+  </header>
+</div>
+
+<section id="rarities">
+  <div class="wrap">
+    <div class="rv">
+      <div class="kicker">The finishes</div>
+      <h2>Eleven foils, from plain <em>to Grandmaster.</em></h2>
+      <p class="sub">Every card you pull has a rarity, and each rarity has its own finish that moves as you tilt your phone. Pick one to see it here, and move your pointer over the card to catch the light.</p>
+    </div>
+    <div class="ladder">
+      <ol class="rungs rv" id="rungs"></ol>
+      <div class="specimen rv">
+        <div class="card" id="specCard" data-r="secret"></div>
+        <div class="hint">Previews made for this page. In the app, the finish goes over the real card.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="features">
+  <div class="wrap">
+    <div class="rv">
+      <div class="kicker">What's inside</div>
+      <h2>A binder, a price guide <em>and a pack in your pocket.</em></h2>
+    </div>
+    <div class="bento">
+      <article class="tile t-prices rv">
+        <h3>Prices from five shops</h3>
+        <p>See a card's price on Cardmarket, TCGplayer, eBay, Amazon and CoolStuffInc side by side, with the best one marked. Tap a shop to search it.</p>
+        <div class="shops">
+          <div class="shop"><span>Shop A</span><div class="bar"><i data-w="78"></i></div></div>
+          <div class="shop best"><span>Shop B</span><div class="bar"><i data-w="46"></i></div></div>
+          <div class="shop"><span>Shop C</span><div class="bar"><i data-w="64"></i></div></div>
+          <div class="shop"><span>Shop D</span><div class="bar"><i data-w="91"></i></div></div>
+          <div class="shop"><span>Shop E</span><div class="bar"><i data-w="70"></i></div></div>
+        </div>
+        <p class="note">Illustration only. The app shows live prices.</p>
+      </article>
+      <article class="tile t-xp rv">
+        <h3>Packs you earn</h3>
+        <p>Packs from real sets open with XP you earn by playing. No paid packs.</p>
+        <div class="xpbar"><i id="xp"></i></div>
+        <div class="xplabel"><span>XP</span><span>Next pack</span></div>
+        <div class="deco" style="background:var(--sky)"></div>
+      </article>
+      <article class="tile t-lucky rv">
+        <h3>Lucky streak</h3>
+        <p>Watch one short ad and your next pulls are twice as likely to be Rare or better.</p>
+        <div class="clover">×2<small>Rare or better</small></div>
+        <div class="deco" style="background:var(--gold)"></div>
+      </article>
+      <article class="tile t-profile rv">
+        <h3>Your collector profile</h3>
+        <p>Track which rarities you've found, your best pull ever and how big your collection is.</p>
+        <div class="ring" id="ring"><b id="ringN">0/11</b></div>
+      </article>
+      <article class="tile t-lang rv">
+        <h3>In your language</h3>
+        <p>The app, card names and card text all follow your language.</p>
+        <div class="langs"><span>English</span><span>Français</span><span>Deutsch</span><span>Italiano</span><span>Português</span></div>
+        <div class="deco" style="background:var(--rose)"></div>
+      </article>
+      <article class="tile t-learn rv">
+        <h3>Learn every card</h3>
+        <p>Full card text, stats, archetype, banlist status, alternate artworks and every set it was printed in, with rarity and set price.</p>
+      </article>
+      <article class="tile t-backup rv">
+        <h3>Keep it safe, share the flex</h3>
+        <p>Sign in with Google to back up your collection and get it back on a new phone. Big pulls get a showcase you can share with friends.</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section id="how">
+  <div class="wrap">
+    <div class="rv">
+      <div class="kicker">How it works</div>
+      <h2>Swipe, reveal, <em>keep.</em></h2>
+    </div>
+    <div class="steps">
+      <div class="step rv"><h3>Pull</h3><p>Swipe to draw a card, or open a pack with your XP.</p></div>
+      <div class="step rv"><h3>Reveal</h3><p>See its rarity light up. The rarer the pull, the bigger the moment.</p></div>
+      <div class="step rv"><h3>Keep</h3><p>Save it to your collection, check what it's worth, or share it.</p></div>
+    </div>
+  </div>
+</section>
+
+<div class="wrap">
+  <div class="final rv">
+    <img class="final-icon" src="icon-192.png" alt="App icon" width="96" height="96">
+    <div class="kicker">Your next pull is waiting</div>
+    <h2>How many of the eleven <em>can you find?</em></h2>
+    <p class="sub">Free on Android.</p>
+    <div class="cta">
+      <a class="btn primary" href="https://play.google.com/store/apps/details?id=com.crimsonnova.cardprices">
+        <svg class="play-ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M5 3.5v17a1 1 0 0 0 1.5.86l14-8.5a1 1 0 0 0 0-1.72l-14-8.5A1 1 0 0 0 5 3.5Z"/></svg>
+        Get it on Google Play</a>
+    </div>
+  </div>
+
+  <footer>
+    <div class="row">
+      <span>Card Prices &amp; Database: YGO · by Houssam RAJAD</span>
+      <nav>
+        <a href="privacy.html">Privacy policy</a>
+        <a href="delete-account.html">Delete your account</a>
+        <a href="mailto:samadrajadev@gmail.com">Contact</a>
+      </nav>
+    </div>
+    <p class="legal">Unofficial fan app. Not affiliated with, endorsed or sponsored by Konami. Yu-Gi-Oh! is a trademark of Konami. Card data from ygoprodeck.com. The cards on this page are original illustrations, not real cards.</p>
+  </footer>
+</div>
+
+<script>
+(() => {
+  const R = [
+    {k:"common",     n:"Common",                      c:"#8a8aa0", d:"No foil. Every collection starts here."},
+    {k:"rare",       n:"Rare",                        c:"#cfd6e3", d:"A silver shine on the name."},
+    {k:"super",      n:"Super Rare",                  c:"#62c8ff", d:"Rainbow holofoil on the artwork."},
+    {k:"ultra",      n:"Ultra Rare",                  c:"#ffb34d", d:"A gold name over warm holofoil artwork."},
+    {k:"secret",     n:"Secret Rare",                 c:"#ff6fae", d:"A fine rainbow crosshatch on the artwork."},
+    {k:"gold",       n:"Gold Rare",                   c:"#ffd36b", d:"The whole card washed in gold, with a gold edge."},
+    {k:"platinum",   n:"Platinum Rare",               c:"#e6ecf5", d:"Icy silver metal over the whole card, with fine brushed lines."},
+    {k:"ghost",      n:"Ghost Rare",                  c:"#9bb6ff", d:"The artwork fades to a pale ghost; a hologram appears as you tilt."},
+    {k:"starlight",  n:"Starlight Rare",              c:"#b38cff", d:"A full-spectrum prism over the whole card, with twinkling stars."},
+    {k:"quarter",    n:"Quarter Century Secret Rare", c:"#5ff2c4", d:"Rows of rainbow glitter and a holographic name."},
+    {k:"grandmaster",n:"Grandmaster Rare",            c:"#f4efe8", d:"The top finish: an engraved black frame around a pearly card."}
+  ];
+  // Weights for this page's demo only. They are not the app's odds.
+  const W = [36,22,13,9,6,4,3,2.5,2,1.5,1];
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  const A = ["Ember","Tidal","Hollow","Gilded","Silent","Storm","Lunar","Thorn","Velvet","Iron","Prism","Ashen","Crimson","Frost","Echo","Solar"];
+  const B = ["Warden","Oracle","Wyrm","Herald","Seraph","Golem","Fox","Sentinel","Mirage","Colossus","Wisp","Archer","Leviathan","Knight","Moth","Sage"];
+  const T = ["Creature · Tier 4","Spell · Swift","Snare · Counter","Creature · Tier 7","Creature · Tier 2","Spell · Realm"];
+  const pick = a => a[Math.floor(Math.random()*a.length)];
+
+  // Original abstract artwork, generated per card.
+  function art(seed){
+    let s = seed; const rnd = () => (s = (s*16807) % 2147483647) / 2147483647;
+    const h = Math.floor(rnd()*360), h2 = (h + 40 + rnd()*120) % 360;
+    let shapes = "";
+    for (let i=0;i<5;i++){
+      const r = 20 + rnd()*70;
+      shapes += `<circle cx="${100+(rnd()-.5)*80}" cy="${110+(rnd()-.5)*70}" r="${r}" fill="none" stroke="hsl(${h2} 90% 75% / ${.15+rnd()*.35})" stroke-width="${.6+rnd()*1.6}"/>`;
+    }
+    const n = 3 + Math.floor(rnd()*4), rr = 26 + rnd()*20; let pts = "";
+    for (let i=0;i<n;i++){ const a = i/n*Math.PI*2 - Math.PI/2; pts += `${100+Math.cos(a)*rr},${108+Math.sin(a)*rr} `; }
+    let stars = "";
+    for (let i=0;i<26;i++) stars += `<circle cx="${rnd()*200}" cy="${rnd()*220}" r="${rnd()*1.3+.2}" fill="#fff" opacity="${rnd()*.8}"/>`;
+    return `<svg viewBox="0 0 200 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs><radialGradient id="g${seed}" cx="50%" cy="42%" r="75%">
+        <stop offset="0" stop-color="hsl(${h} 85% 62%)"/><stop offset=".55" stop-color="hsl(${h2} 70% 28%)"/><stop offset="1" stop-color="hsl(${h} 60% 8%)"/>
+      </radialGradient></defs>
+      <rect width="200" height="220" fill="url(#g${seed})"/>${stars}${shapes}
+      <polygon points="${pts}" fill="hsl(${h} 100% 90% / .9)" stroke="#fff" stroke-width="1.5"/>
+      <circle cx="100" cy="108" r="7" fill="hsl(${h2} 100% 70%)"/>
+    </svg>`;
+  }
+
+  function build(el){
+    el.innerHTML = `<div class="burst"></div>
+      <div class="face"><div class="c-name"></div><div class="c-tag"></div>
+        <div class="c-art"><div class="art-wrap" style="position:absolute;inset:0"></div><div class="art-foil"></div></div>
+        <div class="c-text"><b></b><b></b><b></b></div>
+        <div class="card-foil"></div><div class="stars"></div><div class="glare"></div></div>
+      <div class="back"></div>`;
+    fill(el);
+    tilt(el);
+  }
+  function fill(el){
+    el.querySelector(".c-name").textContent = pick(A) + " " + pick(B);
+    el.querySelector(".c-tag").textContent = pick(T);
+    el.querySelector(".art-wrap").innerHTML = art(1 + Math.floor(Math.random()*1e6));
+  }
+  function tilt(el){
+    const set = (x,y) => {
+      el.style.setProperty("--ry", ((x-.5)*26)+"deg");
+      el.style.setProperty("--rx", ((.5-y)*26)+"deg");
+      el.style.setProperty("--mx", (x*100)+"%");
+      el.style.setProperty("--my", (y*100)+"%");
+    };
+    el.addEventListener("pointermove", e => {
+      if (e.pointerType !== "mouse" || el.classList.contains("flip")) return;
+      const b = el.getBoundingClientRect();
+      el.classList.add("live");
+      set((e.clientX-b.left)/b.width, (e.clientY-b.top)/b.height);
+    });
+    el.addEventListener("pointerleave", () => { el.classList.remove("live"); });
+    // A slow sway, so the foil moves on phones too
+    if (!reduce){
+      let t = Math.random()*10;
+      const loop = () => {
+        if (!el.classList.contains("live") && !el.classList.contains("flip")){
+          t += .012; set(.5+Math.sin(t)*.28, .5+Math.cos(t*.8)*.22);
+        }
+        requestAnimationFrame(loop);
+      };
+      requestAnimationFrame(loop);
+    }
+  }
+
+  // ---------- hero pull ----------
+  const hero = document.getElementById("heroCard"), chip = document.getElementById("heroChip"), found = document.getElementById("found");
+  build(hero);
+  const seen = new Set(["common"]);
+  let busy = false;
+  function roll(){
+    const tot = W.reduce((a,b)=>a+b); let p = Math.random()*tot;
+    for (let i=0;i<R.length;i++){ p -= W[i]; if (p<0) return i; }
+    return 0;
+  }
+  function pull(){
+    if (busy) return; busy = true;
+    const i = roll(), r = R[i];
+    hero.classList.remove("live"); hero.classList.add("flip");
+    setTimeout(() => {
+      fill(hero); hero.dataset.r = r.k;
+      hero.classList.remove("flip");
+      chip.querySelector(".lbl").textContent = r.n;
+      chip.style.setProperty("--c", r.c);
+      const isNew = !seen.has(r.k); seen.add(r.k);
+      chip.classList.toggle("is-new", isNew);
+      found.textContent = `Rarities found here: ${seen.size} / 11` + (seen.size === 11 ? " · every rarity discovered!" : "");
+      if (i >= 3){ const b = hero.querySelector(".burst"); b.style.setProperty("--burst", r.c); b.classList.remove("go"); void b.offsetWidth; b.classList.add("go"); }
+      busy = false;
+    }, reduce ? 0 : 460);
+  }
+  chip.style.setProperty("--c", R[0].c);
+  hero.addEventListener("click", pull);
+  hero.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pull(); } });
+  document.getElementById("heroPull").addEventListener("click", pull);
+
+  // ---------- rarity ladder ----------
+  const spec = document.getElementById("specCard"); build(spec);
+  const rungs = document.getElementById("rungs");
+  R.forEach((r,i) => {
+    const li = document.createElement("li"); li.className = "rung";
+    li.innerHTML = `<button type="button" style="--c:${r.c}" aria-pressed="${r.k==="secret"}"><span class="n">${String(i+1).padStart(2,"0")}</span><span><strong>${r.n}</strong><span class="d">${r.d}</span></span></button>`;
+    li.querySelector("button").addEventListener("click", e => {
+      rungs.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed","false"));
+      e.currentTarget.setAttribute("aria-pressed","true");
+      spec.dataset.r = r.k;
+    });
+    rungs.appendChild(li);
+  });
+
+  // ---------- reveal on scroll + tile animations ----------
+  const io = new IntersectionObserver(es => es.forEach(e => {
+    if (!e.isIntersecting) return;
+    e.target.classList.add("in"); io.unobserve(e.target);
+    if (e.target.classList.contains("t-prices")) e.target.querySelectorAll(".bar i").forEach(i => i.style.width = i.dataset.w + "%");
+    if (e.target.classList.contains("t-xp")) setTimeout(() => document.getElementById("xp").style.width = "72%", 200);
+    if (e.target.classList.contains("t-profile")) {
+      const ring = document.getElementById("ringN"), box = document.getElementById("ring"); let n = 0;
+      const step = () => { n++; ring.textContent = n + "/11"; box.style.background = `conic-gradient(var(--gold) ${n/11*100}%, #ffffff10 0)`; if (n < 8) setTimeout(step, 110); };
+      step();
+    }
+  }), {threshold:.18});
+  document.querySelectorAll(".rv").forEach(el => io.observe(el));
+})();
+</script>
+</body>
+</html>
